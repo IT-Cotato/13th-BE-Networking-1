@@ -1,0 +1,45 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, networking2]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy with Docker Compose
+        run: |
+          set -euo pipefail
+
+          DEPLOY_DIR=/home/ubuntu/networking2
+          mkdir -p "$DEPLOY_DIR"
+
+          rsync -az --delete \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '.gradle' \
+            --exclude 'build' \
+            --exclude 'out' \
+            --exclude '.env' \
+            --exclude '.DS_Store' \
+            ./ "$DEPLOY_DIR"/
+
+          cd "$DEPLOY_DIR"
+          cat > .env <<EOF
+          DB_NAME=${{ secrets.DB_NAME }}
+          DB_USERNAME=${{ secrets.DB_USERNAME }}
+          DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
+          APP_PORT=8080
+          DB_HOST_PORT=3306
+          EOF
+          chmod 600 .env
+          docker compose up -d --build
+          docker compose ps
